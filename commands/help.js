@@ -254,7 +254,7 @@ Owner: *${settings.botOwner || 'Farhan II'}*
 • .yts <search terms>
 • .play <song_name>
 • .song <song_name>
-• .spotify <query>
+• .spotify <track link or song/artist>
 • .instagram <link>
 • .facebook <link>
 • .tiktok <link>

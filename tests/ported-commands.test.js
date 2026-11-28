@@ -13,7 +13,7 @@ const { qrCommand } = require('../commands/qr');
 const { resetWarnCommand } = require('../commands/resetwarn');
 const { formatTime, timeCommand } = require('../commands/time');
 const { normalizePhoneNumber, wameCommand } = require('../commands/wame');
-const { ytsCommand } = require('../commands/yts');
+const { ytsCommand, searchWithLimit } = require('../commands/yts');
 const isAdmin = require('../lib/isAdmin');
 
 test('QR command sends a generated PNG using Baileys image payload shape', async () => {
@@ -161,6 +161,18 @@ test('YouTube search returns control after a stalled provider request', async ()
         { timeoutMs: 10 }
     );
     assert.match(sent[0][1].text, /timed out/);
+});
+
+test('timed-out .yts searches release their slots so later searches can run', async () => {
+    const stalledSearch = () => new Promise(() => {});
+    const results = await Promise.all([
+        searchWithLimit(stalledSearch, 'stalled one', 10).catch(error => error),
+        searchWithLimit(stalledSearch, 'stalled two', 10).catch(error => error)
+    ]);
+    assert.ok(results.every(error => error.code === 'COMMAND_TIMEOUT'));
+
+    const recovered = await searchWithLimit(async term => ({ videos: [{ title: term }] }), 'recovered', 100);
+    assert.equal(recovered.videos[0].title, 'recovered');
 });
 
 test('admin verification fails closed after a stalled group-metadata lookup', async () => {

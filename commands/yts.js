@@ -22,12 +22,15 @@ async function searchWithLimit(searchVideos, term, timeoutMs) {
         throw error;
     }
     const searchTask = Promise.resolve().then(() => searchVideos(term));
-    activeSearches.add(searchTask);
-    searchTask.then(
-        () => activeSearches.delete(searchTask),
-        () => activeSearches.delete(searchTask)
-    );
-    return withTimeout(searchTask, timeoutMs, 'YouTube search timed out.');
+    const boundedSearch = withTimeout(searchTask, timeoutMs, 'YouTube search timed out.');
+    activeSearches.add(boundedSearch);
+    try {
+        return await boundedSearch;
+    } finally {
+        // withTimeout does not cancel the underlying client call. The expired
+        // request must not permanently consume one of the route's search slots.
+        activeSearches.delete(boundedSearch);
+    }
 }
 
 async function ytsCommand(sock, chatId, message, query, search, options = {}) {

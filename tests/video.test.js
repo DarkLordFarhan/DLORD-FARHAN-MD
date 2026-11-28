@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const { Readable } = require('node:stream');
 
+const videoCommand = require('../commands/video');
 const {
     downloadFirstAvailableVideo,
     downloadFromXcasper,
@@ -9,7 +10,7 @@ const {
     getYouTubeVideoId,
     getValidSearchCandidates,
     MAX_VIDEO_SEARCH_RESULTS
-} = require('../commands/video');
+} = videoCommand;
 
 const videos = [
     { title: 'Restricted first result', url: 'https://www.youtube.com/watch?v=abcdefghijk' },
@@ -56,6 +57,17 @@ test('`.video` skips invalid search links before attempting downloads', () => {
         videos[1]
     ]);
     assert.deepEqual(candidates.map(video => video.title), ['Playable second result']);
+});
+
+test('`.video` bounds a stalled title search and responds instead of hanging', async () => {
+    const sent = [];
+    await videoCommand(
+        { sendMessage: async (...args) => sent.push(args) },
+        'chat',
+        { key: { id: 'video-timeout' }, message: { conversation: '.video slow query' } },
+        { search: () => new Promise(() => {}), searchTimeoutMs: 10 }
+    );
+    assert.ok(sent.some(([, payload]) => /search timed out/i.test(payload.text || '')));
 });
 
 test('X CASPER downloader extracts IDs from supported YouTube link forms', () => {

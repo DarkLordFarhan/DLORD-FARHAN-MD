@@ -7,6 +7,7 @@ const {
     getCommandArgument,
     validateMediaUrl
 } = require('../lib/media-downloader');
+const { withTimeout } = require('../lib/with-timeout');
 
 const MAX_VIDEO_SEARCH_RESULTS = 3;
 const SEARCH_RESULT_TIMEOUT_MS = 90000;
@@ -172,7 +173,7 @@ function safeVideoTitle(title) {
         .slice(0, 90) || 'YouTube-Video';
 }
 
-async function videoCommand(sock, chatId, message) {
+async function videoCommand(sock, chatId, message, options = {}) {
     try {
         const query = getCommandArgument(message);
         if (!query) {
@@ -196,11 +197,18 @@ async function videoCommand(sock, chatId, message) {
         } else {
             let search;
             try {
-                search = await yts(query);
+                const searchVideos = options.search || yts;
+                search = await withTimeout(
+                    () => searchVideos(query),
+                    options.searchTimeoutMs ?? 15000,
+                    'YouTube title search timed out.'
+                );
             } catch (error) {
                 console.error('[VIDEO] YouTube title search failed:', error?.message || error);
                 await sock.sendMessage(chatId, {
-                    text: '❌ YouTube search is temporarily unavailable. Try again later or paste a public YouTube link.'
+                    text: error?.code === 'COMMAND_TIMEOUT'
+                        ? '❌ YouTube search timed out. Please retry shortly or paste a public YouTube link.'
+                        : '❌ YouTube search is temporarily unavailable. Try again later or paste a public YouTube link.'
                 }, { quoted: message });
                 return;
             }
@@ -217,7 +225,12 @@ async function videoCommand(sock, chatId, message) {
                 text: `🔎 Found ${candidates.length} YouTube result(s). Trying them until one downloads...`
             }, { quoted: message });
 
-            const result = await downloadFirstAvailableVideo(candidates, downloadMedia, MAX_VIDEO_SEARCH_RESULTS, downloadFromXcasper);
+            const result = await downloadFirstAvailableVideo(
+                candidates,
+                options.downloader || downloadMedia,
+                MAX_VIDEO_SEARCH_RESULTS,
+                options.apiDownloader || downloadFromXcasper
+            );
             media = result.media;
             title = result.video.title || '';
         }

@@ -63,6 +63,7 @@ test('yt-dlp arguments avoid playlists by default and cap Instagram carousel ite
     assert.equal(videoFlags.maxFilesize, '64M');
     assert.equal(videoFlags.jsRuntimes, 'node');
     assert.match(videoFlags.format, /acodec!=none.*vcodec!=none/);
+    assert.match(videoFlags.format, /\/best\[vcodec!=none\]$/);
     assert.equal(videoFlags.mergeOutputFormat, undefined, 'single-file formats should not need ffmpeg merging');
     assert.match(videoFlags.output, /media-job/);
 
@@ -76,6 +77,7 @@ test('yt-dlp arguments avoid playlists by default and cap Instagram carousel ite
     });
     assert.equal(carouselFlags.noPlaylist, undefined);
     assert.equal(carouselFlags.playlistEnd, 10);
+    assert.match(carouselFlags.format, /\/best$/);
 });
 
 test('yt-dlp output is read from the child process stdout property', () => {
@@ -110,6 +112,40 @@ test('media download consumes the printed file path and returns its validated bu
         assert.equal(files[0].mimetype, 'video/mp4');
         assert.equal(files[0].fileName, 'test-id.mp4');
         assert.equal(execOptions.timeout, 45000);
+    } finally {
+        Module._load = originalLoad;
+    }
+});
+
+test('Instagram carousel downloads accept image-only files and return image MIME types', async () => {
+    const originalLoad = Module._load;
+    let requestedFlags;
+    Module._load = function (request, parent, isMain) {
+        if (request === 'youtube-dl-exec') {
+            return {
+                exec: async (_url, flags) => {
+                    requestedFlags = flags;
+                    const outputPath = flags.output.replace('%(id)s.%(ext)s', 'carousel-photo.jpg');
+                    await fs.writeFile(outputPath, Buffer.from('photo-data'));
+                    return { stdout: `${outputPath}\n` };
+                }
+            };
+        }
+        return originalLoad.call(this, request, parent, isMain);
+    };
+
+    try {
+        const files = await mediaDownloader.downloadMedia('https://www.instagram.com/p/abc123/', {
+            platform: 'instagram',
+            kind: 'video',
+            playlist: true,
+            maxFiles: 10
+        });
+        assert.equal(files.length, 1);
+        assert.equal(files[0].buffer.toString(), 'photo-data');
+        assert.equal(files[0].extension, 'jpg');
+        assert.equal(files[0].mimetype, 'image/jpeg');
+        assert.match(requestedFlags.format, /\/best$/);
     } finally {
         Module._load = originalLoad;
     }
