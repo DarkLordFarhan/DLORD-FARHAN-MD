@@ -45,6 +45,7 @@ const { autoreadCommand, isAutoreadEnabled, handleAutoread } = require('./comman
 // Command imports
 const tagAllCommand = require('./commands/tagall');
 const helpCommand = require('./commands/help');
+const { getPrefix, normalizeCommandText, prefixCommand } = require('./commands/prefix');
 const banCommand = require('./commands/ban');
 const { promoteCommand } = require('./commands/promote');
 const { demoteCommand } = require('./commands/demote');
@@ -96,6 +97,7 @@ const { goodbyeCommand, handleLeaveEvent } = require('./commands/goodbye');
 const githubCommand = require('./commands/github');
 const { handleAntiBadwordCommand, handleBadwordDetection } = require('./lib/antibadword');
 const antibadwordCommand = require('./commands/antibadword');
+const { antibotCommand, handleAntiBotDetection } = require('./commands/antibot');
 const { handleChatbotCommand, handleChatbotResponse } = require('./commands/chatbot');
 const takeCommand = require('./commands/take');
 const { flirtCommand } = require('./commands/flirt');
@@ -208,13 +210,19 @@ async function handleMessages(sock, messageUpdate, printLog) {
 
         // Reliable public menu/help dispatch before other command restrictions.
         const incomingChatId = message.key?.remoteJid;
-        const incomingText = (
+        const incomingSenderId = message.key?.participant || incomingChatId;
+        const incomingRawText = (
             message.message?.conversation ||
             message.message?.extendedTextMessage?.text ||
             message.message?.imageMessage?.caption ||
             message.message?.videoMessage?.caption ||
             ''
-        ).trim().toLowerCase().replace(/\.\s+/g, '.');
+        );
+        const incomingText = normalizeCommandText(incomingRawText, incomingSenderId);
+
+        // Suppress configured bot accounts' menu commands before the early menu dispatch.
+        if (incomingChatId?.endsWith('@g.us') && ['.menu', '.help', '.bot', '.list'].includes(incomingText) &&
+            await handleAntiBotDetection(sock, incomingChatId, message, incomingText)) return;
 
         if (['.menu', '.help', '.bot', '.list'].includes(incomingText)) {
             chatId = incomingChatId;
@@ -222,7 +230,7 @@ async function handleMessages(sock, messageUpdate, printLog) {
             if (!readIsPublicMode() && !isLinkedOwner(sock, message, menuSenderId)) return;
             console.log('[MENU] Request received from', message.key?.participant || incomingChatId);
             try {
-                await helpCommand(sock, incomingChatId, message, global.channelLink);
+                await helpCommand(sock, incomingChatId, message, global.channelLink, getPrefix(incomingSenderId));
                 console.log('[MENU] Response sent successfully.');
             } catch (menuError) {
                 console.error('[MENU_HANDLER_ERROR]', menuError?.stack || menuError);
@@ -276,14 +284,14 @@ async function handleMessages(sock, messageUpdate, printLog) {
             }
         }
 
-        const userMessage = (
+        const userMessage = normalizeCommandText((
             message.message?.conversation?.trim() ||
             message.message?.extendedTextMessage?.text?.trim() ||
             message.message?.imageMessage?.caption?.trim() ||
             message.message?.videoMessage?.caption?.trim() ||
             message.message?.buttonsResponseMessage?.selectedButtonId?.trim() ||
             ''
-        ).toLowerCase().replace(/\.\s+/g, '.').trim();
+        ), senderId);
 
         // Preserve raw message for commands like .tag that need original casing
         const rawText = message.message?.conversation?.trim() ||
@@ -328,9 +336,10 @@ async function handleMessages(sock, messageUpdate, printLog) {
 
         if (!message.key.fromMe) incrementMessageCount(chatId, senderId);
 
-        // Check for bad words and antilink FIRST, before ANY other processing
+        // Check configured bot commands, bad words, and links before other processing.
         // Always run moderation in groups, regardless of mode
         if (isGroup) {
+            if (await handleAntiBotDetection(sock, chatId, message, userMessage)) return;
             if (userMessage) {
                 await handleBadwordDetection(sock, chatId, message, userMessage, senderId);
             }
@@ -376,7 +385,7 @@ async function handleMessages(sock, messageUpdate, printLog) {
         }
 
         // List of admin commands
-        const adminCommands = ['.mute', '.unmute', '.ban', '.unban', '.promote', '.demote', '.kick', '.add', '.resetwarn', '.tagall', '.tagnotadmin', '.hidetag', '.antilink', '.antitag', '.setgdesc', '.setgname', '.setgpp'];
+        const adminCommands = ['.mute', '.unmute', '.ban', '.unban', '.promote', '.demote', '.kick', '.add', '.resetwarn', '.tagall', '.tagnotadmin', '.hidetag', '.antilink', '.antibot', '.antitag', '.setgdesc', '.setgname', '.setgpp'];
         const isAdminCommand = adminCommands.some(cmd => userMessage.startsWith(cmd));
         const botAdminRequiredCommands = ['.mute', '.unmute', '.promote', '.demote', '.kick', '.add', '.setgdesc', '.setgname', '.setgpp'];
         const isBotAdminRequiredCommand = botAdminRequiredCommands.some(cmd => userMessage.startsWith(cmd));
@@ -424,6 +433,10 @@ async function handleMessages(sock, messageUpdate, printLog) {
         let commandExecuted = false;
 
         switch (true) {
+            case /^\.prefix(?:\s|$)/.test(userMessage):
+                await prefixCommand(sock, chatId, message, userMessage, senderId);
+                commandExecuted = true;
+                break;
             case userMessage === '.toimage' || userMessage === '.simage': {
                 await toImageCommand(sock, chatId, message);
                 commandExecuted = true;
@@ -501,7 +514,7 @@ async function handleMessages(sock, messageUpdate, printLog) {
                 break;
             }
             case userMessage === '.help' || userMessage === '.menu' || userMessage === '.bot' || userMessage === '.list':
-                await helpCommand(sock, chatId, message, global.channelLink);
+                await helpCommand(sock, chatId, message, global.channelLink, getPrefix(senderId));
                 commandExecuted = true;
                 break;
             case /^\.(?:font|fonts|fancyfont|fancy)(?:\s|$)/.test(userMessage):
@@ -636,6 +649,9 @@ async function handleMessages(sock, messageUpdate, printLog) {
                     return;
                 }
                 await handleAntilinkCommand(sock, chatId, userMessage, senderId, isSenderAdmin, message);
+                break;
+            case /^\.antibot(?:\s|$)/.test(userMessage):
+                await antibotCommand(sock, chatId, message, userMessage, isSenderAdmin, isBotAdmin);
                 break;
             case userMessage.startsWith('.antitag'):
                 if (!isGroup) {

@@ -12,6 +12,11 @@ const {
 const membersCommand = require('../commands/members');
 const { groupRulesCommand, readRules } = require('../commands/grouprules');
 const groupLinkCommand = require('../commands/grouplink');
+const {
+    antibotCommand,
+    getGroupSettings,
+    handleAntiBotDetection
+} = require('../commands/antibot');
 
 function tempJsonPath(fileName) {
     return path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'group-tools-')), fileName);
@@ -109,4 +114,105 @@ test('`.grouplink` requires both sender and bot admin and does not reset the lin
     });
     assert.match(sent[1][1].text, /https:\/\/chat\.whatsapp\.com\/ABC123xyz/);
     assert.equal(inviteCodeCalls, 1);
+});
+
+test('`.antibot` is admin-only and adds/removes mentioned or replied-to accounts per group', async () => {
+    const filePath = tempJsonPath('antibot.json');
+    const sent = [];
+    const sock = { user: { id: '999@s.whatsapp.net' }, sendMessage: async (...args) => sent.push(args) };
+    const message = {
+        key: { remoteJid: 'group-1@g.us', participant: 'admin@s.whatsapp.net' },
+        message: { extendedTextMessage: { text: '.antibot add @bot', contextInfo: {
+            mentionedJid: ['222:4@s.whatsapp.net']
+        } } }
+    };
+
+    await antibotCommand(sock, 'group-1@g.us', message, '.antibot add @bot', false, true, { filePath });
+    assert.match(sent[0][1].text, /only group admins/i);
+    assert.equal(fs.existsSync(filePath), false);
+
+    await antibotCommand(sock, 'group-1@g.us', message, '.antibot add @bot', true, true, { filePath });
+    assert.deepEqual(getGroupSettings('group-1@g.us', filePath), {
+        enabled: false,
+        bots: ['222@s.whatsapp.net']
+    });
+
+    const replyMessage = {
+        key: { remoteJid: 'group-1@g.us', participant: 'admin@s.whatsapp.net' },
+        message: { extendedTextMessage: { text: '.antibot add', contextInfo: {
+            participant: '333:8@s.whatsapp.net'
+        } } }
+    };
+    await antibotCommand(sock, 'group-1@g.us', replyMessage, '.antibot add', true, true, { filePath });
+    assert.deepEqual(getGroupSettings('group-1@g.us', filePath).bots, ['222@s.whatsapp.net', '333@s.whatsapp.net']);
+    assert.deepEqual(getGroupSettings('group-2@g.us', filePath), { enabled: false, bots: [] });
+
+    replyMessage.message.extendedTextMessage.text = '.antibot remove';
+    await antibotCommand(sock, 'group-1@g.us', replyMessage, '.antibot remove', true, true, { filePath });
+    assert.deepEqual(getGroupSettings('group-1@g.us', filePath).bots, ['222@s.whatsapp.net']);
+});
+
+test('`.antibot on` requires a listed account and bot-admin access', async () => {
+    const filePath = tempJsonPath('antibot.json');
+    const sent = [];
+    const sock = { sendMessage: async (...args) => sent.push(args) };
+    const message = { key: { remoteJid: 'group@g.us' }, message: { conversation: '.antibot on' } };
+
+    await antibotCommand(sock, 'group@g.us', message, '.antibot on', true, true, { filePath });
+    assert.match(sent[0][1].text, /list the other bot/i);
+
+    const addMessage = {
+        key: { remoteJid: 'group@g.us' },
+        message: { extendedTextMessage: { text: '.antibot add @bot', contextInfo: {
+            mentionedJid: ['222@s.whatsapp.net']
+        } } }
+    };
+    await antibotCommand(sock, 'group@g.us', addMessage, '.antibot add @bot', true, true, { filePath });
+    await antibotCommand(sock, 'group@g.us', message, '.antibot on', true, false, { filePath });
+    assert.match(sent[2][1].text, /need to be a group admin/i);
+    assert.equal(getGroupSettings('group@g.us', filePath).enabled, false);
+
+    await antibotCommand(sock, 'group@g.us', message, '.antibot on', true, true, { filePath });
+    assert.equal(getGroupSettings('group@g.us', filePath).enabled, true);
+});
+
+test('AntiBot deletes only command-like messages from listed accounts when enabled', async () => {
+    const filePath = tempJsonPath('antibot.json');
+    const sent = [];
+    const sock = {
+        user: { id: '999@s.whatsapp.net' },
+        sendMessage: async (...args) => sent.push(args)
+    };
+    const listedCommand = {
+        key: { id: 'listed-command', remoteJid: 'group@g.us', participant: '222:9@s.whatsapp.net' },
+        message: { conversation: '.menu' }
+    };
+
+    await antibotCommand(sock, 'group@g.us', {
+        key: { remoteJid: 'group@g.us' },
+        message: { extendedTextMessage: { text: '.antibot add @bot', contextInfo: {
+            mentionedJid: ['222@s.whatsapp.net']
+        } } }
+    }, '.antibot add @bot', true, true, { filePath });
+    await antibotCommand(sock, 'group@g.us', {
+        key: { remoteJid: 'group@g.us' },
+        message: { conversation: '.antibot on' }
+    }, '.antibot on', true, true, { filePath });
+
+    assert.equal(await handleAntiBotDetection(sock, 'group@g.us', listedCommand, '.menu', { filePath }), true);
+    assert.deepEqual(sent.at(-1)[1].delete, {
+        remoteJid: 'group@g.us',
+        fromMe: false,
+        id: 'listed-command',
+        participant: '222@s.whatsapp.net'
+    });
+
+    const deleteCount = sent.filter(([, payload]) => payload.delete).length;
+    assert.equal(await handleAntiBotDetection(sock, 'group@g.us', {
+        key: { id: 'unlisted-command', remoteJid: 'group@g.us', participant: '333@s.whatsapp.net' }
+    }, '.menu', { filePath }), false);
+    assert.equal(await handleAntiBotDetection(sock, 'group@g.us', {
+        key: { id: 'ordinary-text', remoteJid: 'group@g.us', participant: '222@s.whatsapp.net' }
+    }, 'hello everyone', { filePath }), false);
+    assert.equal(sent.filter(([, payload]) => payload.delete).length, deleteCount);
 });

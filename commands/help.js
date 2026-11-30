@@ -17,7 +17,7 @@ function formatUptime(seconds) {
     return parts.join(' ');
 }
 
-function createMenuText(commandSource) {
+function createMenuText(commandSource, prefix = '.') {
     const sections = [];
     let currentSection = null;
 
@@ -52,6 +52,7 @@ function createMenuText(commandSource) {
         `├▢👑 Owner: *${settings.botOwner || 'Farhan II'}*`,
         `├▢🕐 Time: *${nairobiTime} EAT*`,
         `├▢⏱️ Uptime: *${formatUptime(process.uptime())}*`,
+        `├▢🔣 Prefix: *${prefix}*`,
         '├▢📶 State: *🟢 ONLINE*',
         `├▢🔖 Version: *v${settings.version || '3.0.0'}*`,
         `├▢📚 Commands: *${commandCount}*`,
@@ -62,7 +63,7 @@ function createMenuText(commandSource) {
         '╔═══════════════╗',
         `  *${section.title}*`,
         '╠───────────────╣',
-        ...section.commands.map(command => `║ 🔹 *${command}*`),
+        ...section.commands.map(command => `║ 🔹 *${command.replace(/^\./, prefix)}*`),
         ...section.notes.map(note => `║ ℹ️ ${note}`),
         '╚═══════════════╝'
     ].join('\n')).join('\n\n');
@@ -70,7 +71,7 @@ function createMenuText(commandSource) {
     return `${intro}\n\n${categoryText}`;
 }
 
-async function helpCommand(sock, chatId, message) {
+async function helpCommand(sock, chatId, message, _channelLink, prefix = '.') {
     const nairobiTime = new Intl.DateTimeFormat('en-KE', {
         timeZone: 'Africa/Nairobi', dateStyle: 'medium', timeStyle: 'short'
     }).format(new Date());
@@ -98,6 +99,7 @@ Owner: *${settings.botOwner || 'Farhan II'}*
 • .time [timezone]
 • .qr <text or link>
 • .wame <international phone number>
+• .prefix <symbol> (personal prefix; . still works)
 • .getpp (mention/reply)
 • .attp <text>
 • .lyrics <song_title>
@@ -136,6 +138,7 @@ Owner: *${settings.botOwner || 'Farhan II'}*
 • .hidetag <message>
 • .antilink
 • .antibadword
+• .antibot
 • .antitag <on/off>
 • .chatbot
 • .resetlink
@@ -266,7 +269,7 @@ Owner: *${settings.botOwner || 'Farhan II'}*
 
 ⚡ *LORD FARHAN BOT — POWERED BY FARHAN II* ⚡
 `;
-    const menuMessage = createMenuText(helpMessage);
+    const menuMessage = createMenuText(helpMessage, prefix);
     try {
         await sock.sendMessage(chatId, {
             text: menuMessage,
@@ -282,3 +285,4 @@ Owner: *${settings.botOwner || 'Farhan II'}*
 }
 
 module.exports = helpCommand;
+module.exports.createMenuText = createMenuText;

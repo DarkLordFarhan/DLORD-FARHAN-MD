@@ -185,7 +185,7 @@ test('help sends the complete branded menu as bordered scrollable text', async (
         'imagine', 'dalle', 'flux', 'sora', 'vv', 'toimage', 'autostatus', 'git', 'github',
         'q', 'paranoia', 'wyr', 'qr', 'time', 'define', 'wame', 'getpp',
         'yts', 'groupinfo', 'groupstats', 'myactivity', 'members', 'rules', 'grouplink',
-        'groupjid', 'add', 'resetwarn', 'autorecording'
+        'groupjid', 'add', 'resetwarn', 'autorecording', 'antibot', 'prefix'
     ]) {
         assert.ok(listedCommands.includes(command), `expected bordered text menu to include ${command}`);
     }
@@ -222,5 +222,23 @@ test('help retries the bordered text menu without forwarding metadata if sending
     assert.ok(sent[0][1].contextInfo, 'expected the first text attempt to preserve forwarding metadata');
     assert.equal(sent[1][1].contextInfo, undefined, 'expected the retry to be plain text');
     assert.ok(sent[1][1].text.includes('║ 🔹 *.metallic*'));
-    assert.ok(sent[1][1].text.includes('AI Horde'), 'the plain-text menu should preserve all details');
+    assert.ok(sent[1][1].text.includes('AI Horde'), 'the plain-text retry should preserve all details');
+});
+
+test("help renders the user's chosen prefix throughout the menu", async () => {
+    const helpCommand = require('../commands/help');
+    const sent = [];
+    await helpCommand(
+        { sendMessage: async (...args) => sent.push(args) },
+        'menu-chat',
+        { key: { id: 'custom-prefix-menu' } },
+        undefined,
+        '!'
+    );
+
+    const menuText = sent[0][1].text;
+    assert.ok(menuText.includes('Prefix: *!*'));
+    assert.ok(menuText.includes('║ 🔹 *!menu*'));
+    assert.ok(menuText.includes('║ 🔹 *!prefix*'));
+    assert.ok(!menuText.includes('║ 🔹 *.menu*'));
 });
