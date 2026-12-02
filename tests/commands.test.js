@@ -165,16 +165,18 @@ test('help sends the complete branded menu as bordered scrollable text', async (
     assert.equal(payload.image, undefined, 'the menu should no longer include an image');
     assert.equal(payload.caption, undefined, 'the menu should no longer use a media caption');
     const menuText = payload.text;
-    assert.ok(menuText.startsWith('╔════════◇◆◇═══════╗'));
-    assert.ok(menuText.includes('╔═══════════════╗'));
-    assert.ok(menuText.includes('║ 🔹 *.metallic*'));
-    assert.ok(menuText.includes('║ 🔹 *.github*'));
+    assert.ok(menuText.startsWith('┏▣ ◈ *'));
+    assert.ok(menuText.includes('┏▣ ◈ *👥 GROUP* ◈'));
+    assert.ok(menuText.includes('│ 🔹 *.metallic*'));
+    assert.ok(menuText.includes('│ 🔹 *.github*'));
     assert.ok(menuText.includes('*👥 GROUP*'));
-    assert.ok(menuText.includes('║ 🔹 *.autorecording*'));
+    assert.ok(menuText.includes('│ 🔹 *.autorecording*'));
+    assert.ok(menuText.includes('┗▣'));
+    assert.ok(!menuText.includes('╔════════'), 'menu framing should avoid wide horizontal rulers');
     assert.ok(menuText.includes('owner-only'), 'the full text menu should retain the .vv notice');
     assert.ok(menuText.includes('AI Horde'), 'the full text menu should retain AI-service notes');
 
-    const listedCommands = [...menuText.matchAll(/║ 🔹 \*\.([^*]+)\*/g)].map(match => match[1]);
+    const listedCommands = [...menuText.matchAll(/│ 🔹 \*\.([^*]+)\*/g)].map(match => match[1]);
     const count = menuText.match(/Commands: \*(\d+)\*/);
     assert.ok(count, 'the bordered header should show a command count');
     assert.equal(Number(count[1]), listedCommands.length, 'the displayed count should match all rendered commands');
@@ -185,7 +187,11 @@ test('help sends the complete branded menu as bordered scrollable text', async (
         'imagine', 'dalle', 'flux', 'sora', 'vv', 'toimage', 'autostatus', 'git', 'github',
         'q', 'paranoia', 'wyr', 'qr', 'time', 'define', 'wame', 'getpp',
         'yts', 'groupinfo', 'groupstats', 'myactivity', 'members', 'rules', 'grouplink',
-        'groupjid', 'add', 'resetwarn', 'autorecording', 'antibot', 'prefix'
+        'groupjid', 'add', 'resetwarn', 'autorecording', 'antibot', 'prefix',
+        'anagram', 'base64', 'bmi', 'calculate', 'color', 'dns', 'fliptext', 'genpass',
+        'genusername', 'hash', 'jsonformat', 'roman', 'unit', 'whoami', 'coin', 'coinbattle',
+        'dice', 'math', 'rpsls', 'scramble', 'advice', 'dadjoke', 'funfact', 'gamefact',
+        'pickupline', 'quotes', 'rate', 'roast', 'sciencefact', 'truthdetector', 'truthordare'
     ]) {
         assert.ok(listedCommands.includes(command), `expected bordered text menu to include ${command}`);
     }
@@ -221,7 +227,7 @@ test('help retries the bordered text menu without forwarding metadata if sending
     assert.equal(sent[0][1].text, sent[1][1].text);
     assert.ok(sent[0][1].contextInfo, 'expected the first text attempt to preserve forwarding metadata');
     assert.equal(sent[1][1].contextInfo, undefined, 'expected the retry to be plain text');
-    assert.ok(sent[1][1].text.includes('║ 🔹 *.metallic*'));
+    assert.ok(sent[1][1].text.includes('│ 🔹 *.metallic*'));
     assert.ok(sent[1][1].text.includes('AI Horde'), 'the plain-text retry should preserve all details');
 });
 
@@ -238,7 +244,7 @@ test("help renders the user's chosen prefix throughout the menu", async () => {
 
     const menuText = sent[0][1].text;
     assert.ok(menuText.includes('Prefix: *!*'));
-    assert.ok(menuText.includes('║ 🔹 *!menu*'));
-    assert.ok(menuText.includes('║ 🔹 *!prefix*'));
-    assert.ok(!menuText.includes('║ 🔹 *.menu*'));
+    assert.ok(menuText.includes('│ 🔹 *!menu*'));
+    assert.ok(menuText.includes('│ 🔹 *!prefix*'));
+    assert.ok(!menuText.includes('│ 🔹 *.menu*'));
 });

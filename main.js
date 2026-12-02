@@ -45,7 +45,7 @@ const { autoreadCommand, isAutoreadEnabled, handleAutoread } = require('./comman
 // Command imports
 const tagAllCommand = require('./commands/tagall');
 const helpCommand = require('./commands/help');
-const { getPrefix, normalizeCommandText, prefixCommand } = require('./commands/prefix');
+const { getPrefix, parseCommandMessage, prefixCommand } = require('./commands/prefix');
 const banCommand = require('./commands/ban');
 const { promoteCommand } = require('./commands/promote');
 const { demoteCommand } = require('./commands/demote');
@@ -78,6 +78,8 @@ const { quotedInfoCommand } = require('./commands/quotedinfo');
 const factCommand = require('./commands/fact');
 const weatherCommand = require('./commands/weather');
 const newsCommand = require('./commands/news');
+const { handleExtraCommand } = require('./commands/extras');
+const { handleLordFarhanCommand } = require('./commands/lordfarhan');
 const kickCommand = require('./commands/kick');
 const attpCommand = require('./commands/attp');
 const { startHangman, guessLetter } = require('./commands/hangman');
@@ -218,13 +220,15 @@ async function handleMessages(sock, messageUpdate, printLog) {
             message.message?.videoMessage?.caption ||
             ''
         );
-        const incomingText = normalizeCommandText(incomingRawText, incomingSenderId);
+        const incomingParsed = parseCommandMessage(incomingRawText, incomingSenderId);
+        const incomingText = incomingParsed.commandText;
+        const incomingIsCommand = incomingParsed.isCommand;
 
         // Suppress configured bot accounts' menu commands before the early menu dispatch.
-        if (incomingChatId?.endsWith('@g.us') && ['.menu', '.help', '.bot', '.list'].includes(incomingText) &&
+        if (incomingChatId?.endsWith('@g.us') && incomingIsCommand && ['.menu', '.help', '.bot', '.list'].includes(incomingText) &&
             await handleAntiBotDetection(sock, incomingChatId, message, incomingText)) return;
 
-        if (['.menu', '.help', '.bot', '.list'].includes(incomingText)) {
+        if (incomingIsCommand && ['.menu', '.help', '.bot', '.list'].includes(incomingText)) {
             chatId = incomingChatId;
             const menuSenderId = message.key?.participant || incomingChatId;
             if (!readIsPublicMode() && !isLinkedOwner(sock, message, menuSenderId)) return;
@@ -284,14 +288,17 @@ async function handleMessages(sock, messageUpdate, printLog) {
             }
         }
 
-        const userMessage = normalizeCommandText((
+        const rawUserMessage = (
             message.message?.conversation?.trim() ||
             message.message?.extendedTextMessage?.text?.trim() ||
             message.message?.imageMessage?.caption?.trim() ||
             message.message?.videoMessage?.caption?.trim() ||
             message.message?.buttonsResponseMessage?.selectedButtonId?.trim() ||
             ''
-        ), senderId);
+        );
+        const parsedCommand = parseCommandMessage(rawUserMessage, senderId);
+        const userMessage = parsedCommand.commandText;
+        const isCommand = parsedCommand.isCommand;
 
         // Preserve raw message for commands like .tag that need original casing
         const rawText = message.message?.conversation?.trim() ||
@@ -301,14 +308,14 @@ async function handleMessages(sock, messageUpdate, printLog) {
             '';
 
         // Only log command usage
-        if (userMessage.startsWith('.')) {
+        if (isCommand) {
             console.log(`📝 Command used in ${isGroup ? 'group' : 'private'}: ${userMessage}`);
         }
         // Read bot mode once; don't early-return so moderation can still run in private mode
         const isPublic = readIsPublicMode();
         const isOwnerOrSudoCheck = message.key.fromMe || senderIsOwnerOrSudo || isLinkedOwnerMessage;
         // Check if user is banned (skip ban check for unban command)
-        if (isBanned(senderId) && !userMessage.startsWith('.unban')) {
+        if (isBanned(senderId) && !(isCommand && userMessage.startsWith('.unban'))) {
             // Only respond occasionally to avoid spam
             if (Math.random() < 0.1) {
                 await sock.sendMessage(chatId, {
@@ -362,7 +369,7 @@ async function handleMessages(sock, messageUpdate, printLog) {
         }
 
         // Then check for command prefix
-        if (!userMessage.startsWith('.')) {
+        if (!isCommand) {
             // Prefer the recording indicator when enabled; otherwise preserve autotyping behavior.
             const recordingShown = await handleAutoRecordingForMessage(sock, chatId, userMessage);
             if (!recordingShown) await handleAutotypingForMessage(sock, chatId, userMessage);
@@ -433,6 +440,20 @@ async function handleMessages(sock, messageUpdate, printLog) {
         let commandExecuted = false;
 
         switch (true) {
+            case await handleExtraCommand(sock, chatId, message, userMessage, rawText, senderId):
+                commandExecuted = true;
+                break;
+            case await handleLordFarhanCommand(sock, chatId, message, userMessage, rawText, senderId, {
+                isGroup,
+                isPublic,
+                isOwner: Boolean(message.key.fromMe || senderIsOwnerOrSudo || isLinkedOwnerMessage),
+                isSenderAdmin,
+                isBotAdmin,
+                getAdminStatus: () => isAdmin(sock, chatId, senderId),
+                prefix: getPrefix(senderId)
+            }):
+                commandExecuted = true;
+                break;
             case /^\.prefix(?:\s|$)/.test(userMessage):
                 await prefixCommand(sock, chatId, message, userMessage, senderId);
                 commandExecuted = true;
@@ -1341,7 +1362,7 @@ async function handleMessages(sock, messageUpdate, printLog) {
             });
         }
 
-        if (userMessage.startsWith('.')) {
+        if (isCommand) {
             // After command is processed successfully
             await addCommandReaction(sock, message);
         }

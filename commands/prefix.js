@@ -45,18 +45,26 @@ function setPrefix(userId, prefix, filePath = DEFAULT_CONFIG_PATH) {
     }
 }
 
-function normalizeCommandText(text, userId, filePath = DEFAULT_CONFIG_PATH) {
+function parseCommandMessage(text, userId, filePath = DEFAULT_CONFIG_PATH) {
     const normalized = String(text || '').trim().toLowerCase();
     const prefix = getPrefix(userId, filePath);
     const compacted = normalized.replace(new RegExp(`^${escapeRegExp(prefix)}\\s+`, 'u'), prefix);
+    const isCommand = compacted.startsWith(prefix) && compacted.length > prefix.length;
 
-    // Keep the default prefix available for backwards compatibility; translate a
-    // sender's personal prefix to the canonical dot prefix used by dispatch.
-    if (prefix !== DEFAULT_PREFIX && compacted.startsWith(prefix) && compacted.length > prefix.length) {
-        return `${DEFAULT_PREFIX}${compacted.slice(prefix.length)}`;
-    }
-    if (compacted.startsWith(DEFAULT_PREFIX)) return compacted;
-    return compacted;
+    // Only a message beginning with this user's current prefix is a command.
+    // Once customized, the default dot prefix is ordinary text for that user.
+    const commandText = isCommand && prefix !== DEFAULT_PREFIX
+        ? `${DEFAULT_PREFIX}${compacted.slice(prefix.length)}`
+        : compacted;
+    return { isCommand, commandText, prefix };
+}
+
+function normalizeCommandText(text, userId, filePath = DEFAULT_CONFIG_PATH) {
+    return parseCommandMessage(text, userId, filePath).commandText;
+}
+
+function isCommandMessage(text, userId, filePath = DEFAULT_CONFIG_PATH) {
+    return parseCommandMessage(text, userId, filePath).isCommand;
 }
 
 function escapeRegExp(value) {
@@ -70,7 +78,7 @@ async function prefixCommand(sock, chatId, message, userMessage, userId, options
 
     if (!requestedPrefix) {
         await sock.sendMessage(chatId, {
-            text: `Your prefix is currently “${currentPrefix}”.\nSet one with .prefix <symbol> (1–4 symbols), or use .prefix reset.\nYour current prefix remains supported, and . still works.`
+            text: `Your prefix is currently “${currentPrefix}”.\nSet one with ${currentPrefix}prefix <symbol> (1–4 symbols), or use ${currentPrefix}prefix reset.\nOnly your selected prefix works for you.`
         }, { quoted: message });
         return;
     }
@@ -78,7 +86,7 @@ async function prefixCommand(sock, chatId, message, userMessage, userId, options
     const nextPrefix = /^reset$/i.test(requestedPrefix) ? DEFAULT_PREFIX : requestedPrefix;
     if (!isValidPrefix(nextPrefix)) {
         await sock.sendMessage(chatId, {
-            text: 'Choose 1–4 punctuation or emoji symbols with no spaces or letters/numbers. Example: .prefix !'
+            text: `Choose 1–4 punctuation or emoji symbols with no spaces or letters/numbers. Example: ${currentPrefix}prefix !`
         }, { quoted: message });
         return;
     }
@@ -90,15 +98,17 @@ async function prefixCommand(sock, chatId, message, userMessage, userId, options
     await sock.sendMessage(chatId, {
         text: nextPrefix === DEFAULT_PREFIX
             ? 'Your prefix has been reset to “.”. Your commands are ready to use.'
-            : `Your personal prefix is now “${nextPrefix}”. Use ${nextPrefix}menu or any command with it. The default “.” prefix still works too.`
+            : `Your personal prefix is now “${nextPrefix}”. Use ${nextPrefix}menu or any command with it. Only “${nextPrefix}” works for you now.`
     }, { quoted: message });
 }
 
 module.exports = {
     DEFAULT_PREFIX,
     getPrefix,
+    isCommandMessage,
     isValidPrefix,
     normalizeCommandText,
+    parseCommandMessage,
     prefixCommand,
     setPrefix
 };

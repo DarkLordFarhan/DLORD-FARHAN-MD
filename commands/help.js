@@ -2,7 +2,7 @@ const settings = require('../settings');
 
 const MENU_SECTION_TITLES = new Set([
     '🌐 GENERAL', '👥 GROUP', '👑 OWNER', '🎨 IMAGE & STICKER', '✨ TEXT EFFECTS',
-    '🖼️ PIES', '🎮 GAMES', '🤖 AI', '🎯 FUN', '📥 DOWNLOADS', '💻 GITHUB'
+    '🖼️ PIES', '🧰 TOOLS', '🎮 GAMES', '🤖 AI', '🎯 FUN', '⚽ SPORTS', '📥 DOWNLOADS', '💻 GITHUB'
 ]);
 
 function formatUptime(seconds) {
@@ -47,25 +47,22 @@ function createMenuText(commandSource, prefix = '.') {
         timeZone: 'Africa/Nairobi', dateStyle: 'medium', timeStyle: 'short'
     }).format(new Date());
     const intro = [
-        '╔════════◇◆◇═══════╗',
-        `├ *${settings.botName || 'LORD FARHAN BOT'}*`,
-        `├▢👑 Owner: *${settings.botOwner || 'Farhan II'}*`,
-        `├▢🕐 Time: *${nairobiTime} EAT*`,
-        `├▢⏱️ Uptime: *${formatUptime(process.uptime())}*`,
-        `├▢🔣 Prefix: *${prefix}*`,
-        '├▢📶 State: *🟢 ONLINE*',
-        `├▢🔖 Version: *v${settings.version || '3.0.0'}*`,
-        `├▢📚 Commands: *${commandCount}*`,
-        '├▢☎️ Owner WhatsApp: *+254795463911*',
-        '╚════════◇◆◇═══════╝'
+        `┏▣ ◈ *${settings.botName || 'LORD FARHAN BOT'}* ◈`,
+        `│ 👑 Owner: *${settings.botOwner || 'Farhan II'}*`,
+        `│ 🕐 Time: *${nairobiTime} EAT*`,
+        `│ ⏱️ Uptime: *${formatUptime(process.uptime())}*`,
+        `│ 🔣 Prefix: *${prefix}*`,
+        '│ 📶 State: *🟢 ONLINE*',
+        `│ 🔖 Version: *v${settings.version || '3.0.0'}*`,
+        `│ 📚 Commands: *${commandCount}*`,
+        '│ ☎️ Owner WhatsApp: *+254795463911*',
+        '┗▣'
     ].join('\n');
     const categoryText = sections.map(section => [
-        '╔═══════════════╗',
-        `  *${section.title}*`,
-        '╠───────────────╣',
-        ...section.commands.map(command => `║ 🔹 *${command.replace(/^\./, prefix)}*`),
-        ...section.notes.map(note => `║ ℹ️ ${note}`),
-        '╚═══════════════╝'
+        `┏▣ ◈ *${section.title}* ◈`,
+        ...section.commands.map(command => `│ 🔹 *${command.replace(/^\./, prefix)}*`),
+        ...section.notes.map(note => `│ ℹ️ ${note}`),
+        '┗▣'
     ].join('\n')).join('\n\n');
 
     return `${intro}\n\n${categoryText}`;
@@ -99,7 +96,7 @@ Owner: *${settings.botOwner || 'Farhan II'}*
 • .time [timezone]
 • .qr <text or link>
 • .wame <international phone number>
-• .prefix <symbol> (personal prefix; . still works)
+• .prefix <symbol> (your personal prefix; reset with your current prefix)
 • .getpp (mention/reply)
 • .attp <text>
 • .lyrics <song_title>
@@ -110,6 +107,28 @@ Owner: *${settings.botOwner || 'Farhan II'}*
 • .ss <link>
 • .jid
 • .url
+
+*🧰 TOOLS*
+• .anagram <word>
+• .base64 encode/decode <text>
+• .bmi <weight kg> <height cm>
+• .calculate <expression>
+• .color [#RRGGBB]
+• .compiler <JavaScript syntax>
+• .dns <public hostname>
+• .geoip <public IP address>
+• .fliptext <text>
+• .htmltoimg <public HTTPS URL>
+• .genpass [length]
+• .genusername / .namegen
+• .hash <text>
+• .jsonformat <JSON>
+• .recipe <dish name>
+• .roman <1–3999>
+• .soundsearch <song or artist>
+• .unit <value> <from> <to>
+• .translate2 <source>|<target> <text>
+• .whoami
 
 *👥 GROUP*
 • .groupinfo
@@ -222,15 +241,29 @@ Owner: *${settings.botOwner || 'Farhan II'}*
 • .answer <answer>
 • .truth
 • .dare
+• .coin / .coinflip / .eflip
+• .coinbattle
+• .dice / .dice2 / .edice [1–6]
+• .math (answer with .math <answer>)
+• .rpsls <rock|paper|scissors|lizard|spock>
+• .scramble (answer with .scramble <word>)
 
 *🤖 AI*
 • .gpt <question>
 • .gemini <question>
+• .analyze <question>
+• .blackbox <question>
+• .doppleai <character> | <message>
+• .explaincode <code>
+• .generate <request>
 • .imagine <prompt>
 • .dalle <prompt>
   OpenAI image alias
 • .flux <prompt>
+• .programming <question>
 • .sora <prompt>
+• .story <prompt>
+• .summarize <text>
   Veo video; Gemini key required
 • Missing text/image keys use AI Horde
 • Prompts go to volunteer workers
@@ -238,9 +271,54 @@ Owner: *${settings.botOwner || 'Farhan II'}*
 • Avoid private/sensitive prompts
 
 *🎯 FUN*
+• .ad
+• .angry2
+• .avengers
+• .bite2
+• .bully
+• .caution
+• .cat
+• .coffee
+• .confuse2
 • .compliment @user
+• .cry2
+• .dance2
+• .dbinary <8-bit groups>
+• .dog
+• .ebinary <text>
+• .emojiquiz [answer]
+• .facepalm2
+• .hack (fictional text only)
+• .hug2
+• .inspire
 • .insult @user
+• .jokes
+• .moviequote
+• .nokia
+• .onepiece
+• .panda
+• .pat2
+• .poke2
+• .prog
+• .progquote
+• .respect
+• .stupidcheck (for fun only)
+• .tickle2
+• .triviafact
+• .warningsign
+• .wave
+• .wave2
+• .yeet2
+• .advice
+• .dadjoke
+• .funfact
+• .gamefact
 • .flirt
+• .pickupline
+• .quotes
+• .rate [anything]
+• .roast
+• .sciencefact
 • .shayari
 • .goodnight
 • .roseday
@@ -248,10 +326,26 @@ Owner: *${settings.botOwner || 'Farhan II'}*
 • .wasted @user
 • .ship @user
 • .paranoia
+• .truthdetector (for fun only)
+• .truthordare
+• .valentine <name>
 • .wyr / .wouldyourather
+• .zodiac [birth date]
 • .simp @user
 • .stupid @user [text]
 • .gif <search term>
+
+*⚽ SPORTS*
+• .blmatches / .blupcoming
+• .clmatches / .clupcoming
+• .eflmatches / .eflupcoming
+• .elmatches / .elupcoming
+• .eplmatches / .eplupcoming
+• .l1matches / .l1upcoming
+• .llmatches / .llupcoming
+• .samatches / .saupcoming
+• .wcmatches / .wcupcoming
+• .matches / .upcoming (Premier League)
 
 *📥 DOWNLOADS*
 • .yts <search terms>

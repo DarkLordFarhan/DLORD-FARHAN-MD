@@ -7,6 +7,7 @@ const test = require('node:test');
 const {
     DEFAULT_PREFIX,
     getPrefix,
+    isCommandMessage,
     isValidPrefix,
     normalizeCommandText,
     prefixCommand,
@@ -19,7 +20,7 @@ function tempJsonPath() {
     return path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'user-prefix-')), 'prefixes.json');
 }
 
-test('each user can persist a personal symbol prefix without changing other users', () => {
+test('each user can persist an exclusive personal prefix without changing other users', () => {
     const filePath = tempJsonPath();
     assert.equal(getPrefix('111@s.whatsapp.net', filePath), DEFAULT_PREFIX);
     assert.equal(setPrefix('111:3@s.whatsapp.net', '!!', filePath), true);
@@ -29,6 +30,9 @@ test('each user can persist a personal symbol prefix without changing other user
     assert.equal(normalizeCommandText('!!menu', '111@s.whatsapp.net', filePath), '.menu');
     assert.equal(normalizeCommandText('!!prefix #', '111@s.whatsapp.net', filePath), '.prefix #');
     assert.equal(normalizeCommandText('.status', '111@s.whatsapp.net', filePath), '.status');
+    assert.equal(isCommandMessage('!!status', '111@s.whatsapp.net', filePath), true);
+    assert.equal(isCommandMessage('.status', '111@s.whatsapp.net', filePath), false);
+    assert.equal(isCommandMessage('.status', '222@s.whatsapp.net', filePath), true);
     assert.equal(normalizeCommandText('hello !!menu', '111@s.whatsapp.net', filePath), 'hello !!menu');
 });
 
@@ -42,11 +46,13 @@ test('prefix command is available to users, reports, sets, and resets their pref
     await prefixCommand(sock, 'chat', message, '.prefix', userId, { filePath });
     assert.match(sent[0][1].text, /Your prefix is currently/);
     assert.ok(sent[0][1].text.includes('“.”'));
+    assert.ok(sent[0][1].text.includes('.prefix reset'));
     await prefixCommand(sock, 'chat', message, '.prefix 🔥', userId, { filePath });
     assert.equal(getPrefix(userId, filePath), '🔥');
     assert.match(sent[1][1].text, /personal prefix is now “🔥”/);
+    assert.match(sent[1][1].text, /Only “🔥” works for you now/);
 
-    await prefixCommand(sock, 'chat', message, '.prefix reset', userId, { filePath });
+    await prefixCommand(sock, 'chat', message, normalizeCommandText('🔥prefix reset', userId, filePath), userId, { filePath });
     assert.equal(getPrefix(userId, filePath), DEFAULT_PREFIX);
     assert.match(sent[2][1].text, /reset to “.”/);
 });
