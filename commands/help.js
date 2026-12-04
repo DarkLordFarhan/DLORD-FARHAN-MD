@@ -191,6 +191,7 @@ Owner: *${settings.botOwner || 'Farhan II'}*
 • .mention <on/off>
 
 *🎨 IMAGE & STICKER*
+• .gfx <name or short phrase>
 • .blur <image>
 • .simage <reply to sticker>
 • .toimage <reply to sticker>
@@ -348,6 +349,7 @@ Owner: *${settings.botOwner || 'Farhan II'}*
 • .matches / .upcoming (Premier League)
 
 *📥 DOWNLOADS*
+• .save (reply to a status)
 • .yts <search terms>
 • .play <song_name>
 • .song <song_name>

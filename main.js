@@ -120,6 +120,8 @@ const { simpCommand } = require('./commands/simp');
 const { stupidCommand } = require('./commands/stupid');
 const stickerTelegramCommand = require('./commands/stickertelegram');
 const textmakerCommand = require('./commands/textmaker');
+const gfxCommand = require('./commands/gfx');
+const saveCommand = require('./commands/save');
 const fancyFontCommand = require('./commands/fancyfont');
 const { handleAntideleteCommand, handleMessageRevocation, storeMessage } = require('./commands/antidelete');
 const clearTmpCommand = require('./commands/cleartmp');
@@ -440,6 +442,14 @@ async function handleMessages(sock, messageUpdate, printLog) {
         let commandExecuted = false;
 
         switch (true) {
+            case /^\.gfx(?:\s|$)/.test(userMessage):
+                await gfxCommand(sock, chatId, message, rawText);
+                commandExecuted = true;
+                break;
+            case /^\.save(?:\s|$)/.test(userMessage):
+                await saveCommand(sock, chatId, message);
+                commandExecuted = true;
+                break;
             case /^\.autostatus(?:\s|$)/.test(userMessage): {
                 const autoStatusArgs = userMessage.trim().split(/\s+/u).slice(1);
                 await autoStatusCommand(sock, chatId, message, autoStatusArgs, undefined, getPrefix(senderId));

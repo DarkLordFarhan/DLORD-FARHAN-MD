@@ -183,7 +183,7 @@ test('help sends the complete branded menu as bordered scrollable text', async (
     assert.ok(count, 'the bordered header should show a command count');
     assert.equal(Number(count[1]), listedCommands.length, 'the displayed count should match all rendered commands');
     for (const command of [
-        'font', 'metallic', 'ice', 'snow', 'impressive', 'matrix', 'light', 'neon',
+        'gfx', 'save', 'font', 'metallic', 'ice', 'snow', 'impressive', 'matrix', 'light', 'neon',
         'devil', 'purple', 'thunder', 'leaves', '1917', 'arena', 'hacker',
         'sand', 'blackpink', 'glitch', 'fire', 'gif', 'gpt', 'gemini',
         'imagine', 'dalle', 'flux', 'sora', 'vv', 'toimage', 'autostatus', 'git', 'github',
