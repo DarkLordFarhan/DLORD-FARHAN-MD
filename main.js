@@ -440,6 +440,12 @@ async function handleMessages(sock, messageUpdate, printLog) {
         let commandExecuted = false;
 
         switch (true) {
+            case /^\.autostatus(?:\s|$)/.test(userMessage): {
+                const autoStatusArgs = userMessage.trim().split(/\s+/u).slice(1);
+                await autoStatusCommand(sock, chatId, message, autoStatusArgs, undefined, getPrefix(senderId));
+                commandExecuted = true;
+                break;
+            }
             case await handleExtraCommand(sock, chatId, message, userMessage, rawText, senderId):
                 commandExecuted = true;
                 break;
@@ -981,10 +987,6 @@ async function handleMessages(sock, messageUpdate, printLog) {
                 break;
             case userMessage === '.clearsession' || userMessage === '.clearsesi':
                 await clearSessionCommand(sock, chatId, message);
-                break;
-            case userMessage.startsWith('.autostatus'):
-                const autoStatusArgs = userMessage.split(' ').slice(1);
-                await autoStatusCommand(sock, chatId, message, autoStatusArgs);
                 break;
             case userMessage.startsWith('.simp'):
                 await simpCommand(sock, chatId, message);

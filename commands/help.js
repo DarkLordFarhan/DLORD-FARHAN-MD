@@ -48,14 +48,14 @@ function createMenuText(commandSource, prefix = '.') {
     }).format(new Date());
     const intro = [
         `┏▣ ◈ *${settings.botName || 'LORD FARHAN BOT'}* ◈`,
-        `│ 👑 Owner: *${settings.botOwner || 'Farhan II'}*`,
-        `│ 🕐 Time: *${nairobiTime} EAT*`,
-        `│ ⏱️ Uptime: *${formatUptime(process.uptime())}*`,
-        `│ 🔣 Prefix: *${prefix}*`,
-        '│ 📶 State: *🟢 ONLINE*',
-        `│ 🔖 Version: *v${settings.version || '3.0.0'}*`,
-        `│ 📚 Commands: *${commandCount}*`,
-        '│ ☎️ Owner WhatsApp: *+254795463911*',
+        `│ Owner: *${settings.botOwner || 'Farhan II'}*`,
+        `│ Time: *${nairobiTime} EAT*`,
+        `│ Up: *${formatUptime(process.uptime())}*`,
+        `│ Prefix: *${prefix}*`,
+        '│ State: *🟢 ONLINE*',
+        `│ Ver: *v${settings.version || '3.0.0'}*`,
+        `│ Commands: *${commandCount}*`,
+        '│ Owner WA: *+254795463911*',
         '┗▣'
     ].join('\n');
     const categoryText = sections.map(section => [
@@ -102,7 +102,7 @@ Owner: *${settings.botOwner || 'Farhan II'}*
 • .lyrics <song_title>
 • .8ball <question>
 • .vv (reply to view-once photo/video/audio)
-  Note: .vv is owner-only and handles only view-once media sent by the linked account
+  owner-only .vv; linked acct
 • .trt <text> <lang>
 • .ss <link>
 • .jid
@@ -264,11 +264,11 @@ Owner: *${settings.botOwner || 'Farhan II'}*
 • .sora <prompt>
 • .story <prompt>
 • .summarize <text>
-  Veo video; Gemini key required
-• Missing text/image keys use AI Horde
-• Prompts go to volunteer workers
-• Anonymous images shared with LAION
-• Avoid private/sensitive prompts
+  Veo needs a Gemini key
+• Missing keys use AI Horde
+• AI Horde uses volunteers
+• Images may go to LAION
+• Avoid sensitive prompts
 
 *🎯 FUN*
 • .ad

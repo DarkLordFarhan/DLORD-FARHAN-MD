@@ -175,6 +175,8 @@ test('help sends the complete branded menu as bordered scrollable text', async (
     assert.ok(!menuText.includes('╔════════'), 'menu framing should avoid wide horizontal rulers');
     assert.ok(menuText.includes('owner-only'), 'the full text menu should retain the .vv notice');
     assert.ok(menuText.includes('AI Horde'), 'the full text menu should retain AI-service notes');
+    const widestLine = Math.max(...menuText.split('\n').map(line => Array.from(line).length));
+    assert.ok(widestLine <= 36, `menu lines should stay narrow (widest was ${widestLine} characters)`);
 
     const listedCommands = [...menuText.matchAll(/│ 🔹 \*\.([^*]+)\*/g)].map(match => match[1]);
     const count = menuText.match(/Commands: \*(\d+)\*/);

@@ -445,18 +445,20 @@ async function startXeonBotInc() {
                     return;
                 }
                 for (const mek of messages) {
-                    if (!mek?.message || !mek?.key) continue;
-                    if (Object.keys(mek.message)[0] === 'ephemeralMessage') {
-                        mek.message = mek.message.ephemeralMessage.message;
-                    }
+                    if (!mek?.key) continue;
                     if (mek.key.remoteJid === 'status@broadcast') {
                         // Live statuses arrive as notify upserts. Route them before
-                        // the append-command gate, which intentionally ignores history.
+                        // the ordinary-message body gate and append-command gate.
+                        // The autostatus processor only needs the status key.
                         if (chatUpdate?.type === 'notify') {
                             void handleStatus(XeonBotInc, { messages: [mek] })
                                 .catch(error => console.error('[AUTOSTATUS] Status event failed:', error?.stack || error));
                         }
                         continue;
+                    }
+                    if (!mek.message) continue;
+                    if (Object.keys(mek.message)[0] === 'ephemeralMessage') {
+                        mek.message = mek.message.ephemeralMessage.message;
                     }
                     if (!shouldProcessUpsertMessage(mek, chatUpdate?.type, Date.now(), XeonBotInc)) continue;
                     try {

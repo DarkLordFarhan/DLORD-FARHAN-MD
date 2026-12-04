@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const isOwnerOrSudo = require('../lib/isOwner');
+const { getPrefix } = require('./prefix');
 
 const DEFAULT_REACTION_EMOJIS = ['💚'];
 const MAX_REACTION_EMOJIS = 10;
@@ -112,10 +113,11 @@ function selectReactionEmoji(config = {}, random = Math.random) {
     return emojis[index];
 }
 
-async function autoStatusCommand(sock, chatId, msg, args, filePath = configPath) {
+async function autoStatusCommand(sock, chatId, msg, args, filePath = configPath, prefixOverride) {
     try {
         const senderId = msg.key.participant || msg.key.remoteJid;
         const isOwner = await isOwnerOrSudo(senderId, sock, chatId);
+        const prefix = typeof prefixOverride === 'string' ? prefixOverride : getPrefix(senderId);
 
         if (!msg.key.fromMe && !isOwner) {
             await sock.sendMessage(chatId, {
@@ -130,7 +132,7 @@ async function autoStatusCommand(sock, chatId, msg, args, filePath = configPath)
 
         if (commandArgs.length === 0) {
             await sock.sendMessage(chatId, {
-                text: `🔄 *Auto Status Settings*\n\n📱 *Auto Status View:* ${config.enabled ? 'enabled' : 'disabled'}\n💫 *Status Reactions:* ${config.reactOn ? 'enabled' : 'disabled'}\n✨ *Reaction Emojis:* ${config.reactEmojis.join(' ')}\n\n*Commands:*\n.autostatus on/off - Enable/disable automatic status viewing\n.autostatus react on/off - Enable/disable status reactions\n.autostatus emoji <emojis> - Choose up to 10 reaction emojis\n.autostatus emoji - Show the current emoji list\n.autostatus emoji reset - Restore the default 💚 emoji`,
+                text: `🔄 *Auto Status Settings*\n\n📱 *Auto Status View:* ${config.enabled ? 'enabled' : 'disabled'}\n💫 *Status Reactions:* ${config.reactOn ? 'enabled' : 'disabled'}\n✨ *Reaction Emojis:* ${config.reactEmojis.join(' ')}\n\n*Commands:*\n${prefix}autostatus on/off - Enable/disable automatic status viewing\n${prefix}autostatus react on/off - Enable/disable status reactions\n${prefix}autostatus emoji <emojis> - Choose up to 10 reaction emojis\n${prefix}autostatus emoji - Show the current emoji list\n${prefix}autostatus emoji reset - Restore the default 💚 emoji`,
                 ...channelInfo
             });
             return;
@@ -147,7 +149,7 @@ async function autoStatusCommand(sock, chatId, msg, args, filePath = configPath)
 
             if (!emojiInput) {
                 await sock.sendMessage(chatId, {
-                    text: `✨ *Status reaction emojis:* ${config.reactEmojis.join(' ')}\nUse .autostatus emoji ❤️ 😂 🔥 to set a list, or .autostatus emoji reset to restore 💚. One emoji is selected at random for each status.`,
+                    text: `✨ *Status reaction emojis:* ${config.reactEmojis.join(' ')}\nUse ${prefix}autostatus emoji ❤️ 😂 🔥 to set a list, or ${prefix}autostatus emoji reset to restore 💚. One emoji is selected at random for each status.`,
                     ...channelInfo
                 });
                 return;
@@ -167,7 +169,7 @@ async function autoStatusCommand(sock, chatId, msg, args, filePath = configPath)
                 config.reactEmojis = parseReactionEmojis(emojiInput);
             } catch (error) {
                 await sock.sendMessage(chatId, {
-                    text: `❌ ${error.message}\nExample: .autostatus emoji ❤️ 😂 🔥 (up to 10 emojis).`,
+                    text: `❌ ${error.message}\nExample: ${prefix}autostatus emoji ❤️ 😂 🔥 (up to 10 emojis).`,
                     ...channelInfo
                 });
                 return;
@@ -175,7 +177,7 @@ async function autoStatusCommand(sock, chatId, msg, args, filePath = configPath)
 
             writeAutoStatusConfig(config, filePath);
             await sock.sendMessage(chatId, {
-                text: `✅ Status reaction emojis saved: ${config.reactEmojis.join(' ')}\nOne emoji will be selected at random for each status. Enable reactions with .autostatus react on.`,
+                text: `✅ Status reaction emojis saved: ${config.reactEmojis.join(' ')}\nOne emoji will be selected at random for each status. Enable reactions with ${prefix}autostatus react on.`,
                 ...channelInfo
             });
         } else if (command === 'on') {
@@ -210,13 +212,13 @@ async function autoStatusCommand(sock, chatId, msg, args, filePath = configPath)
                 });
             } else {
                 await sock.sendMessage(chatId, {
-                    text: '❌ Use .autostatus react on/off, or .autostatus react emoji ❤️ 😂 🔥 to set reaction emojis.',
+                    text: `❌ Use ${prefix}autostatus react on/off, or ${prefix}autostatus react emoji ❤️ 😂 🔥 to set reaction emojis.`,
                     ...channelInfo
                 });
             }
         } else {
             await sock.sendMessage(chatId, {
-                text: '❌ Invalid command! Use:\n.autostatus on/off\n.autostatus react on/off\n.autostatus emoji <emojis|reset>',
+                text: `❌ Invalid command! Use:\n${prefix}autostatus on/off\n${prefix}autostatus react on/off\n${prefix}autostatus emoji <emojis|reset>`,
                 ...channelInfo
             });
         }
@@ -359,9 +361,8 @@ function handleStatusUpdate(sock, status, configOverride, options = {}) {
         queueState.pending.push({ key, configOverride, configPath: options.configPath });
     }
 
-    if (queueState.pending.length && !queueState.running) {
-        void drainStatusQueue(sock, queueState);
-    }
+    if (queueState.pending.length && !queueState.running) return drainStatusQueue(sock, queueState);
+    return queueState.worker || Promise.resolve();
 }
 
 async function waitForStatusQueue(sock) {

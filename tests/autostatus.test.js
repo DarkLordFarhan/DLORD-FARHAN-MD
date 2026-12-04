@@ -58,6 +58,26 @@ test('`.autostatus emoji` saves, displays, and resets the selected reaction emoj
     }
 });
 
+test('autostatus help and emoji guidance use the selected exclusive prefix', async () => {
+    const { directory, filePath } = makeTempConfig();
+    const sent = [];
+    const sock = { sendMessage: async (...args) => sent.push(args) };
+    const ownerJid = `${settings.ownerNumber}@s.whatsapp.net`;
+    const message = { key: { fromMe: true, remoteJid: ownerJid } };
+
+    try {
+        await autoStatusCommand(sock, 'chat', message, [], filePath, '!');
+        assert.match(sent.at(-1)[1].text, /!autostatus on\/off/);
+        assert.doesNotMatch(sent.at(-1)[1].text, /\.autostatus/);
+
+        await autoStatusCommand(sock, 'chat', message, ['emoji'], filePath, '!');
+        assert.match(sent.at(-1)[1].text, /!autostatus emoji/);
+        assert.doesNotMatch(sent.at(-1)[1].text, /\.autostatus/);
+    } finally {
+        fs.rmSync(directory, { recursive: true, force: true });
+    }
+});
+
 test('`.autostatus` saved view, reaction, and emoji changes apply to the next live status immediately', async () => {
     const { directory, filePath } = makeTempConfig();
     const sent = [];
