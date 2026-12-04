@@ -191,7 +191,7 @@ Owner: *${settings.botOwner || 'Farhan II'}*
 • .mention <on/off>
 
 *🎨 IMAGE & STICKER*
-• .gfx <name or short phrase>
+• .gfx <text> / .gfx <style> <text> (10 designs; .gfx styles)
 • .blur <image>
 • .simage <reply to sticker>
 • .toimage <reply to sticker>

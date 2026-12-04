@@ -6,6 +6,7 @@ const sharp = require('sharp');
 const gfxCommand = require('../commands/gfx');
 const saveCommand = require('../commands/save');
 const { collectBoundedStream } = saveCommand;
+const { GFX_STYLES, parseGfxRequest, createGfxSvg } = gfxCommand;
 
 function makeStatusReply(quotedMessage, extraContext = {}) {
     return {
@@ -43,6 +44,36 @@ test('`.gfx` creates a standalone PNG graphic and escapes user-supplied text', a
     assert.equal(metadata.width, 1024);
     assert.equal(metadata.height, 512);
     assert.match(gfxCommand.createGfxSvg(['A & <B>']), /A &amp; &lt;B&gt;/);
+});
+
+test('`.gfx` renders ten distinct styles and accepts named or numbered style selectors', async () => {
+    assert.equal(GFX_STYLES.length, 10);
+    const rendered = await Promise.all(GFX_STYLES.map(async style => {
+        const svg = createGfxSvg(['Korrih Chizzy'], style.name);
+        const png = await sharp(Buffer.from(svg)).png().toBuffer();
+        assert.match(svg, new RegExp(style.label.toUpperCase()));
+        assert.equal((await sharp(png).metadata()).width, 1024);
+        return png.toString('base64');
+    }));
+    assert.equal(new Set(rendered).size, 10, 'each style should produce a distinct graphic');
+    assert.equal(parseGfxRequest('neon Korrih Chizzy').style.name, 'neon');
+    assert.equal(parseGfxRequest('10 Korrih Chizzy').style.name, 'galaxy');
+    assert.equal(parseGfxRequest('Korrih Chizzy').style.name, 'royal');
+});
+
+test('`.gfx styles` lists the available designs and named-style use returns the selected design', async () => {
+    const sent = [];
+    const sock = { sendMessage: async (...args) => sent.push(args) };
+    const stylesMessage = { key: {}, message: { conversation: '.gfx styles' } };
+    await gfxCommand(sock, 'chat', stylesMessage, '.gfx styles');
+    assert.match(sent[0][1].text, /1\. Royal Gold/);
+    assert.match(sent[0][1].text, /10\. Galaxy Dream/);
+
+    sent.length = 0;
+    const neonMessage = { key: {}, message: { conversation: '.gfx neon Korrih Chizzy' } };
+    await gfxCommand(sock, 'chat', neonMessage, '.gfx neon Korrih Chizzy');
+    assert.match(sent[0][1].caption, /Neon Glow style/);
+    assert.ok(Buffer.isBuffer(sent[0][1].image));
 });
 
 test('`.gfx` asks for text and rejects overlong input without sending an image', async () => {
