@@ -137,6 +137,37 @@ test('`.save` restores a cached status photo and sends a normal image into the c
     assert.equal(sent[0][2].quoted, message);
 });
 
+test('`.save` loads the original status by stanza ID when the reply omits quotedMessage', async () => {
+    const sent = [];
+    const downloaded = Buffer.from('cached-status-video');
+    const cachedStatus = {
+        key: { id: 'status-message-id', remoteJid: 'status@broadcast', participant: 'status-author@s.whatsapp.net' },
+        message: { videoMessage: { mimetype: 'video/mp4', caption: 'Saved from cache' } }
+    };
+    const messageWithoutQuotePayload = {
+        key: { id: 'save-command', remoteJid: 'contact@s.whatsapp.net' },
+        message: { extendedTextMessage: { text: '.save', contextInfo: {
+            stanzaId: 'status-message-id',
+            participant: 'status-author@s.whatsapp.net',
+            remoteJid: 'status@broadcast'
+        } } }
+    };
+    const sock = {
+        loadMessage: async (jid, id) => jid === 'status@broadcast' && id === cachedStatus.key.id ? cachedStatus : null,
+        sendMessage: async (...args) => sent.push(args)
+    };
+
+    await saveCommand(sock, 'contact@s.whatsapp.net', messageWithoutQuotePayload, {
+        downloadMediaMessage: async target => {
+            assert.equal(target, cachedStatus);
+            return Readable.from([downloaded]);
+        }
+    });
+
+    assert.deepEqual(sent[0][1].video, downloaded);
+    assert.equal(sent[0][1].caption, 'Saved from cache');
+});
+
 test('`.save` falls back to Baileys content streaming when cached-message download fails', async () => {
     const sent = [];
     const message = makeStatusReply({

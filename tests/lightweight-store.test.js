@@ -38,3 +38,26 @@ test('lightweight store restores Buffer media keys from persisted Baileys messag
         await fs.rm(tempDir, { recursive: true, force: true });
     }
 });
+
+test('lightweight store retains recent status messages separately from the 20-message chat cache', async () => {
+    const previousMessages = store.messages;
+    const previousStatusMessages = store.statusMessages;
+    const handlers = {};
+    store.messages = {};
+    store.statusMessages = new Map();
+    try {
+        store.bind({ on: (event, handler) => { handlers[event] = handler; } });
+        const statuses = Array.from({ length: 30 }, (_, index) => ({
+            key: { remoteJid: 'status@broadcast', id: `status-${index}`, participant: `author-${index}@s.whatsapp.net` },
+            message: { imageMessage: { mediaKey: Buffer.from([index]) } }
+        }));
+        handlers['messages.upsert']({ messages: statuses, type: 'notify' });
+
+        assert.equal(store.messages['status@broadcast'].length, 20);
+        assert.equal(await store.loadMessage('status@broadcast', 'status-0'), statuses[0]);
+        assert.equal(await store.loadMessage('status@broadcast', 'status-29'), statuses[29]);
+    } finally {
+        store.messages = previousMessages;
+        store.statusMessages = previousStatusMessages;
+    }
+});

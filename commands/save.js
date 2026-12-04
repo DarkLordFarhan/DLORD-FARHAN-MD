@@ -18,7 +18,7 @@ const MEDIA_TYPES = [
 function getQuotedContext(message) {
     function search(value, depth = 0) {
         if (!value || typeof value !== 'object' || depth > 15) return null;
-        if (value.contextInfo?.quotedMessage) return value.contextInfo;
+        if (value.contextInfo?.quotedMessage || value.contextInfo?.stanzaId) return value.contextInfo;
         for (const child of Object.values(value)) {
             if (child && typeof child === 'object') {
                 const found = search(child, depth + 1);
@@ -194,7 +194,7 @@ function getTargetMessage(chatId, context, quotedMessage, cachedMessage) {
 async function saveCommand(sock, chatId, message, options = {}) {
     const context = getQuotedContext(message);
     const prefix = getPrefix(message?.key?.participant || message?.key?.remoteJid);
-    if (!context?.quotedMessage) {
+    if (!context?.quotedMessage && !context?.stanzaId) {
         await sock.sendMessage(chatId, {
             text: `Reply to a status photo, video, or text with ${prefix}save.`
         }, { quoted: message });
@@ -205,6 +205,12 @@ async function saveCommand(sock, chatId, message, options = {}) {
         const quotedMessage = context.quotedMessage;
         const cachedMessage = await loadCachedQuote(sock, context, chatId);
         const mediaSource = cachedMessage?.message || quotedMessage;
+        if (!mediaSource) {
+            await sock.sendMessage(chatId, {
+                text: '❌ I could not retrieve that status. It may have expired or is no longer available.'
+            }, { quoted: message });
+            return;
+        }
         const found = findMedia(mediaSource);
 
         if (!found) {
